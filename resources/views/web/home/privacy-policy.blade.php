@@ -44,4 +44,4 @@
         </section>
         <!-- end terms-service section -->
     </div>
-@en
+@endsection

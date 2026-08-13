@@ -26,7 +26,7 @@
                     </div>
                     <div class="col-lg-6 text-lg-end text-center">
                         <img src="{{ !empty($frontSetting['home_page_image']) ? $frontSetting['home_page_image'] : asset('web_front/images/main-banner/banner-one/Home.png') }}"
-                             alt="Infy Care" class="img-fluid"/>
+                             alt="{{ getAppName() }}" class="img-fluid"/>
                     </div>
                 </div>
             </div>
