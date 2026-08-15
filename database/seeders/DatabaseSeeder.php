@@ -67,5 +67,6 @@ class DatabaseSeeder extends Seeder
         $this->call(AddSocialSettingTableSeeder::class);
         $this->call(AddHomePageBoxContentSeeder::class);
         $this->call(AddAppointmentFrontSettingTableSeeder::class);
+        $this->call(DemoDataSeeder::class);
     }
 }

@@ -50,7 +50,11 @@ class AppointmentController extends AppBaseController
     {
 
         $input = $request->all();
-        $input['opd_date'] = $input['opd_date'].$input['time'];
+        if ($input['patient_type'] == 1 && User::whereEmail($input['email'])->exists()) {
+            return $this->sendError(__('messages.appointment.old_patient_email_exists'));
+        }
+
+        $input['opd_date'] = Carbon::parse($input['opd_date'].' '.$input['time'])->format('Y-m-d H:i:s');
         $input['status'] = true;
         $input['payment_type'] = $input['payment_mode'] ?? 4;
         try {
@@ -134,10 +138,6 @@ class AppointmentController extends AppBaseController
             }
 
             if ($input['patient_type'] == 1 && ! empty($input['patient_type'])) {
-                $emailExists = User::whereEmail($input['email'])->exists();
-                if ($emailExists) {
-                    return $this->sendError(__('messages.appointment.old_patient_email_exists'));
-                }
                 // $appointment = $this->appointmentRepository->createNewAppointment($input);
                 $appointmentDepartmentId = $input['department_id'];
 
@@ -157,7 +157,13 @@ class AppointmentController extends AppBaseController
                 $input['custom_field'] = !empty($jsonFields) ? $jsonFields : null;
                 $user = User::create($userData);
                 if (isset($input['email'])) {
-                    $user->sendEmailVerificationNotification();
+                    DB::afterCommit(function () use ($user): void {
+                        try {
+                            $user->sendEmailVerificationNotification();
+                        } catch (\Throwable $exception) {
+                            report($exception);
+                        }
+                    });
                 }
 
                 $patient = Patient::create(['user_id' => $user->id,'patient_unique_id' => strtoupper(Patient::generateUniquePatientId())]);

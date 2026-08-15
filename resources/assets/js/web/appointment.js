@@ -53,6 +53,13 @@ function loadWebAppointmentDate() {
     var doctor = $("#doctor").val();
     Lang.setLocale($(".userCurrentLanguage").val());
 
+    // The department can already be selected when the page is rendered (for
+    // example, when there is only one department). In that case no change
+    // event is fired, so populate Selectize explicitly on initial load.
+    if ($("#webDepartmentId").val()) {
+        loadWebAppointmentDoctors($("#webDepartmentId").val(), doctor);
+    }
+
     let opdDate = $("#opdDate").datepicker({
         useCurrent: false,
         sideBySide: true,
@@ -72,16 +79,12 @@ function loadWebAppointmentDate() {
                     .show()
                     .html(Lang.get("js.please_select_doctor_department"));
                 $("#validationErrorsBox").delay(5000).fadeOut();
-                $("#opdDate").val("");
-                // opdDate.clear();
                 return false;
             } else if ($("#appointmentDoctorId").val() == "") {
                 $("#validationErrorsBox")
                     .show()
                     .html(Lang.get("js.please_select_doctor"));
                 $("#validationErrorsBox").delay(5000).fadeOut();
-                $("#opdDate").val("");
-                // opdDate.clear();
                 return false;
             }
             var weekday = [
@@ -929,37 +932,37 @@ let appointmentDate = $("#appointmentDate").val();
 var doctorId;
 let doctorChange = false;
 
-listenChange("#webDepartmentId", function () {
+function loadWebAppointmentDoctors(departmentId, selectedDoctorId = null) {
     $(".error-message").css("display", "none");
     var selectize = $("#appointmentDoctorId")[0].selectize;
+    selectize.clear(true);
     selectize.clearOptions();
     $("#opdDate").val("");
-    // opdDate.clear();
+
+    if (!departmentId) {
+        return;
+    }
+
     $.ajax({
         url: $("#homeDoctorDepartmentUrl").val(),
         type: "get",
         dataType: "json",
-        data: { id: $(this).val() },
+        data: { id: departmentId },
         success: function (data) {
-            $("#appointmentDoctorId").empty();
-            $("#appointmentDoctorId").append(
-                $('<option value="">Select Doctor</option>')
-            );
-            $.each(data.data, function (i, v) {
-                $("#appointmentDoctorId").append(
-                    $("<option></option>").attr("value", i).text(v)
-                );
-            });
-            let $select = $(
-                document.getElementById("appointmentDoctorId")
-            ).selectize();
-            let selectize = $select[0].selectize;
             $.each(data.data, function (i, v) {
                 selectize.addOption({ value: i, text: v });
             });
-            selectize.refreshOptions();
+            selectize.refreshOptions(false);
+
+            if (selectedDoctorId && data.data[selectedDoctorId]) {
+                selectize.setValue(selectedDoctorId);
+            }
         },
     });
+}
+
+listenChange("#webDepartmentId", function () {
+    loadWebAppointmentDoctors($(this).val());
 });
 
 listenChange("#appointmentDoctorId", function () {
@@ -1078,24 +1081,6 @@ listenChange(".old-patient-radio", function () {
 //     if (e.which === 32)
 //         return false;
 // });
-
-$.ajax({
-    url: $("#homeDoctorUrl").val(),
-    type: "get",
-    dataType: "json",
-    data: { id: doctor },
-    success: function (data) {
-        $("#appointmentDoctorId").empty();
-        let $select = $(
-            document.getElementById("appointmentDoctorId")
-        ).selectize();
-        let selectize = $select[0].selectize;
-        $.each(data.data, function (i, v) {
-            selectize.addOption({ value: i, text: v });
-            selectize.setValue(i);
-        });
-    },
-});
 
 listenChange("#appointmentDoctorId", function () {
     $("#appointmentCharge").empty();
@@ -1291,10 +1276,8 @@ listenSubmit("#webAppointmentFormSubmit", function (event) {
             }
         },
         error: function (result) {
-            // console.log(result.responseJSON.message)
-            displayErrorMessage(Lang.get("js.old_patient_email_exists"));
-            $("#webAppointmentFormSubmit")[0].reset();
-            $(".appointment-slot").addClass("d-none");
+            manageAjaxErrors(result);
+            enableSubmitButton();
         },
     });
 });

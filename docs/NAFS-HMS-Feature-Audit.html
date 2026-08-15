@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NAFS HMS — Feature &amp; Access Audit</title>
+<style>
+  :root{
+    --paper:#F3F6F5; --paper-raised:#FFFFFF; --paper-sunk:#EAEFED;
+    --ink:#16262A; --ink-soft:#4C6266; --ink-faint:#7C9195;
+    --line:#D7E0DD; --line-strong:#B9C7C4;
+    --accent:#236B72; --accent-ink:#0F4A50; --accent-soft:#DCEBEA; --accent-soft-line:#BFDAD8;
+    --accent-on-accent:#FFFFFF;
+    --good:#2E7D4F; --good-bg:#E1F1E6; --good-line:#B9DCC4;
+    --warn:#9C6B0E; --warn-bg:#FAEED1; --warn-line:#E9D298;
+    --bad:#AE4430; --bad-bg:#FBE5DF; --bad-line:#EFC0B2;
+    --mute:#6B6474; --mute-bg:#EBE8ED; --mute-line:#D3CDDA;
+    --shadow: 0 1px 2px rgba(20,40,42,0.06), 0 8px 24px -12px rgba(20,40,42,0.18);
+    --serif: Iowan Old Style, "Sitka Text", Palatino, Georgia, "Noto Serif", serif;
+    --sans: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, "Liberation Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --paper:#0F1A1B; --paper-raised:#152325; --paper-sunk:#0B1516;
+      --ink:#E7EEEC; --ink-soft:#A9BDBA; --ink-faint:#71898A;
+      --line:#233333; --line-strong:#324747;
+      --accent:#6FC1BE; --accent-ink:#BFE7E3; --accent-soft:#17393A; --accent-soft-line:#245150;
+      --accent-on-accent:#06201F;
+      --good:#7CC69A; --good-bg:#153524; --good-line:#245B3B;
+      --warn:#E3B65C; --warn-bg:#3A2E12; --warn-line:#5E4C1F;
+      --bad:#E28C79; --bad-bg:#3A1E17; --bad-line:#5C3226;
+      --mute:#B7ADC4; --mute-bg:#241F2C; --mute-line:#3C3547;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+    }
+  }
+  :root[data-theme="dark"]{
+    --paper:#0F1A1B; --paper-raised:#152325; --paper-sunk:#0B1516;
+    --ink:#E7EEEC; --ink-soft:#A9BDBA; --ink-faint:#71898A;
+    --line:#233333; --line-strong:#324747;
+    --accent:#6FC1BE; --accent-ink:#BFE7E3; --accent-soft:#17393A; --accent-soft-line:#245150;
+    --accent-on-accent:#06201F;
+    --good:#7CC69A; --good-bg:#153524; --good-line:#245B3B;
+    --warn:#E3B65C; --warn-bg:#3A2E12; --warn-line:#5E4C1F;
+    --bad:#E28C79; --bad-bg:#3A1E17; --bad-line:#5C3226;
+    --mute:#B7ADC4; --mute-bg:#241F2C; --mute-line:#3C3547;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px -12px rgba(0,0,0,0.5);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper); color:var(--ink); font-family:var(--sans);
+    font-size:15.5px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent);}
+  ::selection{background:var(--accent-soft);}
+
+  h1,h2,h3,h4{font-family:var(--serif); font-weight:600; color:var(--ink); text-wrap:balance; margin:0;}
+  code, .mono{font-family:var(--mono); font-size:0.86em;}
+
+  /* ---- Masthead ---- */
+  .masthead{
+    border-bottom:1px solid var(--line);
+    background:var(--paper-raised);
+    padding:1.6rem clamp(1.2rem,4vw,3rem) 1.4rem;
+  }
+  .masthead-inner{max-width:78rem; margin:0 auto; display:flex; align-items:flex-end; justify-content:space-between; gap:2rem; flex-wrap:wrap;}
+  .masthead-title{display:flex; align-items:baseline; gap:0.65rem; flex-wrap:wrap;}
+  .masthead-title h1{font-size:1.85rem; letter-spacing:0.2px;}
+  .masthead-title .kicker{font-family:var(--sans); font-size:0.72rem; font-weight:700; letter-spacing:0.09em; text-transform:uppercase; color:var(--accent); background:var(--accent-soft); border:1px solid var(--accent-soft-line); padding:0.22rem 0.55rem; border-radius:3px;}
+  .masthead-sub{color:var(--ink-soft); font-size:0.95rem; margin-top:0.35rem; max-width:46rem;}
+  .masthead-meta{display:flex; gap:1.6rem; text-align:right; flex-wrap:wrap;}
+  .meta-stat{display:flex; flex-direction:column; gap:0.1rem;}
+  .meta-stat .n{font-family:var(--serif); font-size:1.35rem; font-variant-numeric:tabular-nums; color:var(--ink);}
+  .meta-stat .l{font-size:0.68rem; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-faint);}
+
+  /* ---- Shell layout ---- */
+  .shell{max-width:78rem; margin:0 auto; display:grid; grid-template-columns:14rem minmax(0,1fr); gap:2.6rem; padding:2rem clamp(1.2rem,4vw,3rem) 5rem;}
+  nav.toc{position:sticky; top:1.3rem; align-self:start; display:flex; flex-direction:column; gap:0.15rem; font-size:0.86rem; max-height:calc(100vh - 2.6rem); overflow-y:auto;}
+  nav.toc a{color:var(--ink-soft); text-decoration:none; padding:0.38rem 0.6rem; border-radius:5px; border-left:2px solid transparent;}
+  nav.toc a:hover{color:var(--ink); background:var(--paper-sunk);}
+  nav.toc .toc-h{font-size:0.68rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--ink-faint); margin:0.9rem 0.6rem 0.2rem; font-weight:700;}
+  nav.toc .toc-h:first-child{margin-top:0.1rem;}
+
+  main{min-width:0; display:flex; flex-direction:column; gap:3.4rem;}
+  section{scroll-margin-top:1.3rem;}
+  .section-head{display:flex; align-items:baseline; gap:0.8rem; margin-bottom:1rem; border-bottom:1px solid var(--line); padding-bottom:0.6rem;}
+  .section-head h2{font-size:1.4rem;}
+  .section-num{font-family:var(--mono); font-size:0.78rem; color:var(--ink-faint);}
+  .section-intro{color:var(--ink-soft); max-width:52rem; margin:-0.4rem 0 1.2rem; font-size:0.96rem;}
+
+  /* ---- Status pills ---- */
+  .pill{display:inline-flex; align-items:center; gap:0.35rem; font-size:0.68rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; padding:0.22rem 0.55rem; border-radius:99px; border:1px solid; white-space:nowrap;}
+  .pill::before{content:""; width:6px; height:6px; border-radius:50%; background:currentColor;}
+  .pill.good{color:var(--good); background:var(--good-bg); border-color:var(--good-line);}
+  .pill.warn{color:var(--warn); background:var(--warn-bg); border-color:var(--warn-line);}
+  .pill.bad{color:var(--bad); background:var(--bad-bg); border-color:var(--bad-line);}
+  .pill.mute{color:var(--mute); background:var(--mute-bg); border-color:var(--mute-line);}
+
+  /* ---- Callout / note box ---- */
+  .note{background:var(--accent-soft); border:1px solid var(--accent-soft-line); border-left:3px solid var(--accent); border-radius:6px; padding:0.9rem 1.1rem; font-size:0.92rem; color:var(--ink);}
+  .note b{color:var(--accent-ink);}
+  .note.warn{background:var(--warn-bg); border-color:var(--warn-line); border-left-color:var(--warn);}
+  .note.bad{background:var(--bad-bg); border-color:var(--bad-line); border-left-color:var(--bad);}
+
+  /* ---- Cards / grid ---- */
+  .grid{display:grid; gap:0.9rem;}
+  .grid.modules{grid-template-columns:repeat(auto-fill, minmax(17.5rem,1fr));}
+  .card{background:var(--paper-raised); border:1px solid var(--line); border-radius:9px; padding:1rem 1.1rem; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:0.55rem;}
+  .card-top{display:flex; align-items:flex-start; justify-content:space-between; gap:0.6rem;}
+  .card h3{font-size:1.02rem;}
+  .card p{margin:0; font-size:0.88rem; color:var(--ink-soft);}
+  .card .workflow{font-size:0.85rem; color:var(--ink); background:var(--paper-sunk); border-radius:6px; padding:0.55rem 0.7rem; border:1px solid var(--line);}
+  .card .files{display:flex; flex-wrap:wrap; gap:0.3rem; margin-top:0.1rem;}
+  .tag{font-family:var(--mono); font-size:0.72rem; color:var(--ink-soft); background:var(--paper-sunk); border:1px solid var(--line); border-radius:4px; padding:0.1rem 0.4rem;}
+
+  /* ---- Filters ---- */
+  .filters{display:flex; flex-wrap:wrap; gap:0.4rem; margin-bottom:1.1rem;}
+  .filter-btn{font-family:var(--sans); font-size:0.78rem; font-weight:600; color:var(--ink-soft); background:var(--paper-raised); border:1px solid var(--line); border-radius:99px; padding:0.35rem 0.8rem; cursor:pointer;}
+  .filter-btn:hover{border-color:var(--line-strong); color:var(--ink);}
+  .filter-btn.active{background:var(--accent); border-color:var(--accent); color:var(--accent-on-accent);}
+  .filter-btn:focus-visible, a:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+  /* ---- Tables ---- */
+  .table-wrap{overflow-x:auto; border:1px solid var(--line); border-radius:9px; background:var(--paper-raised); box-shadow:var(--shadow);}
+  table{border-collapse:collapse; width:100%; font-size:0.86rem; min-width:640px;}
+  th,td{padding:0.55rem 0.8rem; border-bottom:1px solid var(--line); text-align:left; vertical-align:top;}
+  thead th{background:var(--paper-sunk); font-size:0.7rem; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-faint); font-weight:700; white-space:nowrap;}
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--accent-soft);}
+  td.role-name{font-family:var(--serif); font-weight:600; white-space:nowrap;}
+  .cell-full{color:var(--good); font-weight:700;}
+  .cell-partial{color:var(--warn); font-weight:700;}
+  .cell-own{color:var(--accent); font-weight:700;}
+  .cell-none{color:var(--ink-faint);}
+
+  /* ---- Role cards ---- */
+  .grid.roles{grid-template-columns:repeat(auto-fill, minmax(20rem,1fr));}
+  .role-card{background:var(--paper-raised); border:1px solid var(--line); border-radius:9px; padding:1.1rem 1.2rem; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:0.6rem;}
+  .role-card h3{display:flex; align-items:center; gap:0.5rem; font-size:1.08rem;}
+  .role-count{font-family:var(--mono); font-size:0.7rem; color:var(--ink-faint); font-weight:400;}
+  .role-card p.desc{margin:0; font-size:0.89rem; color:var(--ink-soft);}
+  .role-card ul{margin:0; padding-left:1.1rem; font-size:0.85rem; display:flex; flex-direction:column; gap:0.25rem;}
+  .role-card .perm-note{font-size:0.75rem; color:var(--ink-faint); border-top:1px solid var(--line); padding-top:0.5rem; margin-top:0.1rem;}
+
+  /* ---- Journey timeline ---- */
+  .journey{background:var(--paper-raised); border:1px solid var(--line); border-radius:9px; box-shadow:var(--shadow); padding:1.2rem 1.3rem 1.4rem; margin-bottom:1rem;}
+  .journey h3{font-size:1.05rem; margin-bottom:0.15rem;}
+  .journey .who{font-size:0.78rem; color:var(--ink-faint); text-transform:uppercase; letter-spacing:0.05em; margin-bottom:0.7rem;}
+  .steps{display:flex; flex-direction:column; gap:0;}
+  .step{display:grid; grid-template-columns:2rem 1fr; gap:0.9rem; position:relative;}
+  .step .dot-col{display:flex; flex-direction:column; align-items:center;}
+  .step .dot{width:1.55rem; height:1.55rem; border-radius:50%; background:var(--accent-soft); border:1px solid var(--accent-soft-line); color:var(--accent-ink); font-family:var(--mono); font-size:0.72rem; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+  .step .line{flex:1; width:1px; background:var(--line-strong); margin:0.15rem 0;}
+  .step:last-child .line{display:none;}
+  .step-body{padding-bottom:1.15rem;}
+  .step-body .step-title{font-weight:600; font-size:0.92rem;}
+  .step-body .step-detail{font-size:0.85rem; color:var(--ink-soft); margin-top:0.1rem;}
+
+  /* ---- Findings list ---- */
+  .findings{display:flex; flex-direction:column; gap:0.7rem;}
+  .finding{background:var(--paper-raised); border:1px solid var(--line); border-left:3px solid var(--bad); border-radius:0 8px 8px 0; padding:0.8rem 1rem; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:0.3rem;}
+  .finding.warn-b{border-left-color:var(--warn);}
+  .finding.mute-b{border-left-color:var(--mute);}
+  .finding-top{display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap;}
+  .finding-top strong{font-size:0.93rem;}
+  .finding p{margin:0; font-size:0.87rem; color:var(--ink-soft);}
+
+  footer{max-width:78rem; margin:0 auto; padding:0 clamp(1.2rem,4vw,3rem) 3rem; color:var(--ink-faint); font-size:0.78rem; border-top:1px solid var(--line); padding-top:1.2rem;}
+
+  @media (max-width:920px){
+    .shell{grid-template-columns:1fr; padding-top:1.2rem;}
+    nav.toc{position:static; flex-direction:row; overflow-x:auto; max-height:none; border-bottom:1px solid var(--line); padding-bottom:0.6rem; margin-bottom:0.4rem;}
+    nav.toc .toc-h{display:none;}
+    nav.toc a{flex-shrink:0;}
+    .masthead-meta{text-align:left;}
+  }
+  @media (prefers-reduced-motion:no-preference){
+    .card, .role-card, .journey, .finding{transition:transform 0.15s ease, box-shadow 0.15s ease;}
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <div>
+      <div class="masthead-title">
+        <span class="kicker">Internal · Engineering</span>
+      </div>
+      <h1>NAFS HMS — Feature &amp; Access Audit</h1>
+      <p class="masthead-sub">A ground-truth map of every module, user journey, and role permission in the hospital management system, read directly from the codebase — what runs today, what's config-gated, and what's stubbed.</p>
+    </div>
+    <div class="masthead-meta">
+      <div class="meta-stat"><span class="n">30</span><span class="l">Modules mapped</span></div>
+      <div class="meta-stat"><span class="n">9</span><span class="l">Staff &amp; patient roles</span></div>
+      <div class="meta-stat"><span class="n">162</span><span class="l">Controllers</span></div>
+      <div class="meta-stat"><span class="n">8</span><span class="l">Open findings</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="shell">
+  <nav class="toc" aria-label="Table of contents">
+    <span class="toc-h">Start here</span>
+    <a href="#overview">Overview</a>
+    <a href="#access-model">How access control works</a>
+    <span class="toc-h">People</span>
+    <a href="#roles">Roles &amp; permissions</a>
+    <a href="#journeys">Key user journeys</a>
+    <span class="toc-h">System</span>
+    <a href="#modules">Feature modules</a>
+    <a href="#integrations">Gated integrations</a>
+    <a href="#findings">Non-working &amp; risks</a>
+  </nav>
+
+  <main>
+
+    <section id="overview">
+      <div class="section-head"><span class="section-num">01</span><h2>Overview</h2></div>
+      <p class="section-intro">NAFS HMS is a full hospital management platform: patient registry, appointments and OPD/IPD clinical workflow, pharmacy and inventory, diagnostics, billing, HR/payroll, a public marketing site with online booking, telemedicine, and a mobile REST API for patient and doctor apps. Across 162 controllers and 130 models, essentially every module is fully wired end‑to‑end — this audit found no dead or half-built feature areas. The exceptions are narrow and specific: a handful of third‑party integrations (payments, SMS, video) that are correctly coded but sit inert until an operator supplies API credentials, and a small set of leftover scaffolding and minor gaps documented under <a href="#findings">Non‑working &amp; risks</a>.</p>
+      <div class="note"><b>Read this first —</b> the single most important thing to understand about this codebase is that its two authorization layers don't do the same job. See <a href="#access-model">How access control works</a> before trusting any "permission" name you see in the database.</div>
+    </section>
+
+    <section id="access-model">
+      <div class="section-head"><span class="section-num">02</span><h2>How access control works</h2></div>
+      <p class="section-intro">There are two separate systems in play, and only one of them is actually load-bearing.</p>
+      <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(20rem,1fr));">
+        <div class="card">
+          <div class="card-top"><h3>What actually gates access</h3><span class="pill good">Enforced</span></div>
+          <p>Every route is wrapped in a <code>role:Admin|Doctor|…</code> middleware group, and the sidebar is built from <code>@role('X') … @endrole</code> Blade blocks. Access is checked against the user's <b>role name</b> — nothing more granular. On top of that, an Admin can globally switch an entire feature on/off for everyone via a separate Module toggle (Settings → Modules) — that's a deployment‑wide flag, not a per‑role permission.</p>
+        </div>
+        <div class="card">
+          <div class="card-top"><h3>What looks like access control but isn't</h3><span class="pill mute">Vestigial</span></div>
+          <p>The system also seeds 24 granular <code>manage_*</code> permission rows (e.g. <code>manage_invoices</code>, <code>manage_patients</code>) via <span class="mono">spatie/laravel-permission</span> and assigns them per role. Nothing in the application — no controller, no middleware, no view — actually checks these permissions at runtime. They exist in the database and nowhere else. Two roles (<b>Case Manager</b>, <b>Lab Technician</b>) don't even receive any of them by default, with zero functional effect.</p>
+        </div>
+      </div>
+      <p style="font-size:0.86rem;color:var(--ink-faint);margin-top:0.9rem;">Practical takeaway: to change what a role can do, edit the <code>role:</code> middleware list on the route and the matching <code>@role</code> block in <code>menu.blade.php</code> — editing the seeded permission rows will have no effect. The role model itself is <code>App\Models\Department</code> (Spatie's Role contract repurposed) — don't confuse it with <code>App\Models\DoctorDepartment</code>, the clinical department entity shown in the Doctor Departments screen.</p>
+    </section>
+
+    <section id="roles">
+      <div class="section-head"><span class="section-num">03</span><h2>Roles &amp; permissions</h2></div>
+      <p class="section-intro">Nine roles exist. Access below reflects the enforced <code>role:</code>/<code>@role</code> layer described above, not the vestigial permission rows.</p>
+
+      <div class="table-wrap" style="margin-bottom:1.6rem;">
+        <table>
+          <thead><tr>
+            <th>Role</th><th>Patients &amp; cases</th><th>Appointments / OPD / IPD</th><th>Pharmacy &amp; inventory</th><th>Lab, radiology &amp; blood</th><th>Billing &amp; finance</th><th>Staff &amp; settings</th><th>Front desk ops</th><th>Own records only</th>
+          </tr></thead>
+          <tbody>
+            <tr><td class="role-name">Admin</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-full">Full</td><td class="cell-none">—</td></tr>
+            <tr><td class="role-name">Doctor</td><td class="cell-partial">Manage</td><td class="cell-partial">Manage (own)</td><td class="cell-none">View</td><td class="cell-none">View</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-own">Schedule, payroll</td></tr>
+            <tr><td class="role-name">Patient</td><td class="cell-own">Own cases</td><td class="cell-own">Own only</td><td class="cell-none">—</td><td class="cell-own">Own results</td><td class="cell-own">Own invoices</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-own">Full self-service</td></tr>
+            <tr><td class="role-name">Nurse</td><td class="cell-partial">View</td><td class="cell-partial">Manage (beds/Rx)</td><td class="cell-none">View meds</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td></tr>
+            <tr><td class="role-name">Receptionist</td><td class="cell-full">Manage</td><td class="cell-full">Manage</td><td class="cell-none">View</td><td class="cell-none">View</td><td class="cell-partial">Bills/services</td><td class="cell-none">—</td><td class="cell-full">Manage</td><td class="cell-none">—</td></tr>
+            <tr><td class="role-name">Pharmacist</td><td class="cell-none">—</td><td class="cell-none">View Rx queue</td><td class="cell-full">Manage</td><td class="cell-none">View meds</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-own">Payroll</td></tr>
+            <tr><td class="role-name">Accountant</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-full">Manage</td><td class="cell-partial">Staff list</td><td class="cell-none">—</td><td class="cell-own">Payroll</td></tr>
+            <tr><td class="role-name">Case Manager</td><td class="cell-full">Manage cases</td><td class="cell-partial">Admissions</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-full">Manage</td><td class="cell-none">—</td></tr>
+            <tr><td class="role-name">Lab Technician</td><td class="cell-none">—</td><td class="cell-none">View IPD</td><td class="cell-none">View meds</td><td class="cell-full">Manage</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-none">—</td><td class="cell-own">Payroll</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid roles">
+        <div class="role-card">
+          <h3>Admin</h3>
+          <p class="desc">Full administrative control. The only role with no restrictions in the codebase — appears in nearly every <code>role:</code> group.</p>
+          <ul>
+            <li>All staff accounts: doctors, nurses, receptionists, pharmacists, accountants, lab technicians, case managers, other admins</li>
+            <li>Settings, front-website content, currency, payment gateways, custom fields, module on/off toggles</li>
+            <li>Every clinical and financial module without restriction</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Doctor</h3>
+          <p class="desc">Clinical staff managing their own patients, appointments, and records. No access to staff management, billing, or settings.</p>
+          <ul>
+            <li>Own schedule, holidays, lunch breaks, OPD consultation charge</li>
+            <li>Appointments, prescriptions, diagnosis, IPD/OPD consult, vaccinations for patients under their care</li>
+            <li>Birth/death/operation/investigation reports; own payroll and schedule export</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Patient</h3>
+          <p class="desc">The self-service patient portal — every route is scoped to "my own records"; never another patient's data or any staff screen.</p>
+          <ul>
+            <li>Book/view own appointments; own IPD/OPD stay history; own vaccination record</li>
+            <li>Own prescriptions, invoices, bills, patient admissions, documents, dental chart</li>
+            <li>Only role that can create/edit complaints; can pay online via any enabled gateway</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Nurse</h3>
+          <p class="desc">Ward and bedside care. Exclusive control of beds and bed types; broad clinical visibility, no financial or staff access.</p>
+          <ul>
+            <li>Beds &amp; bed types (exclusive), prescriptions, IPD/OPD view</li>
+            <li>Birth/death/operation/investigation reports, patient case view</li>
+            <li>Medicines (view only), export of own bed-assignment lists</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Receptionist</h3>
+          <p class="desc">Front-desk and registration — the broadest non-Admin operational role, covering registration through to billing view.</p>
+          <ul>
+            <li>Patient registration, admissions, patient cases, appointments</li>
+            <li>Insurance &amp; packages (exclusive), bills, services, call logs, visitors, postal log (exclusive)</li>
+            <li>Complaint intake/response, notice boards, ambulance calls, radiology/pathology view</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Pharmacist</h3>
+          <p class="desc">Medicine dispensing and inventory. No visibility into billing, patients, or other staff.</p>
+          <ul>
+            <li>Medicines, categories, brands, purchases, inventory items, medicine bills</li>
+            <li>Own prescription-fulfillment queue; radiology/pathology test view</li>
+            <li>Export brands/medicines; own payroll</li>
+          </ul>
+        </div>
+        <div class="role-card">
+          <h3>Accountant</h3>
+          <p class="desc">Finance and payroll back office. No clinical access — not in any patient/appointment route group.</p>
+          <ul>
+            <li>Accounts, employee payrolls, invoices, payments, payment reports</li>
+            <li>Expenses and incomes (general ledger); staff list (view)</li>
+            <li>Services, SMS sending, own payroll</li>
+          </ul>
+          <div class="perm-note">Note: the seeded permission list for this role is identical to Pharmacist's — almost certainly a copy‑paste bug in the seeder. Harmless in practice since these rows aren't enforced (see <a href="#access-model">access model</a>).</div>
+        </div>
+        <div class="role-card">
+          <h3>Case Manager <span class="role-count">UI label: "Case Handler"</span></h3>
+          <p class="desc">Patient-case coordination and admissions liaison. The seed data gives this persona an LLB qualification, suggesting a legal/case-liaison function.</p>
+          <ul>
+            <li>Case handler roster, patient cases (create/edit), patient admissions</li>
+            <li>Ambulances &amp; ambulance calls, mail, notice boards</li>
+            <li>Exclusive export of ambulance-call and patient-case data</li>
+          </ul>
+          <div class="perm-note">Naming quirk: the enforced role string is <code>Case Manager</code> everywhere (routes, sidebar), while the module/controller is named "Case Handler(s)" — same persona, inconsistent label.</div>
+        </div>
+        <div class="role-card">
+          <h3>Lab Technician</h3>
+          <p class="desc">Diagnostics and blood bank. Exclusive control of blood inventory; shares test-catalog management with Receptionist/Pharmacist.</p>
+          <ul>
+            <li>Blood banks, donors, donations, issues (exclusive)</li>
+            <li>Radiology &amp; pathology tests (full CRUD, shared)</li>
+            <li>Medicines (view), own payroll</li>
+          </ul>
+          <div class="perm-note">Receives zero seeded permission rows by default — irrelevant in practice, see <a href="#access-model">access model</a>.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="journeys">
+      <div class="section-head"><span class="section-num">04</span><h2>Key user journeys</h2></div>
+      <p class="section-intro">Four representative end-to-end flows, traced through the actual controllers that back each step.</p>
+
+      <div class="journey">
+        <h3>Guest online appointment booking</h3>
+        <div class="who">Anonymous website visitor — no account required</div>
+        <div class="steps">
+          <div class="step"><div class="dot-col"><div class="dot">1</div><div class="line"></div></div><div class="step-body"><div class="step-title">Browse the public site</div><div class="step-detail">Home, services, doctor listing and profile pages served by <code>Web\WebController</code> — no login needed.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">2</div><div class="line"></div></div><div class="step-body"><div class="step-title">Pick a doctor and slot</div><div class="step-detail">AJAX endpoints resolve department → doctor list → available booking slot (<code>Web\AppointmentController</code>).</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">3</div><div class="line"></div></div><div class="step-body"><div class="step-title">Submit &amp; pay</div><div class="step-detail"><code>POST /book-appointment</code> creates the appointment; optional online payment via Stripe, Razorpay, PayPal, Flutterwave, PayStack, or PhonePe — all as a guest, no account created up front.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">4</div></div><div class="step-body"><div class="step-title">Confirmation</div><div class="step-detail">Appointment lands in the Receptionist/Doctor queue exactly like a walk-in booking.</div></div></div>
+        </div>
+      </div>
+
+      <div class="journey">
+        <h3>Outpatient (OPD) visit</h3>
+        <div class="who">Receptionist → Doctor → Pharmacist → Billing</div>
+        <div class="steps">
+          <div class="step"><div class="dot-col"><div class="dot">1</div><div class="line"></div></div><div class="step-body"><div class="step-title">Register &amp; book</div><div class="step-detail">Receptionist registers the patient (<code>PatientController</code>) and books an appointment against a doctor's schedule.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">2</div><div class="line"></div></div><div class="step-body"><div class="step-title">Queue &amp; consult</div><div class="step-detail">Patient appears on the queue display (<code>PatientQueueController</code>); Doctor records diagnosis and timeline notes (<code>OpdDiagnosisController</code>, <code>OpdTimelineController</code>).</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">3</div><div class="line"></div></div><div class="step-body"><div class="step-title">Prescribe</div><div class="step-detail"><code>OpdPrescriptionController</code> records the prescription and deducts pharmacy stock.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">4</div><div class="line"></div></div><div class="step-body"><div class="step-title">Dispense</div><div class="step-detail">Pharmacist fulfills from their prescription queue; <code>MedicineBillController</code> creates the sale and deducts stock.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">5</div></div><div class="step-body"><div class="step-title">Bill &amp; pay</div><div class="step-detail"><code>InvoiceController</code>/<code>BillController</code> total the visit; Receptionist or the patient (portal) settles the balance.</div></div></div>
+        </div>
+      </div>
+
+      <div class="journey">
+        <h3>In-patient (IPD) admission to discharge</h3>
+        <div class="who">Receptionist/Case Manager → Nurse → Doctor → Accountant</div>
+        <div class="steps">
+          <div class="step"><div class="dot-col"><div class="dot">1</div><div class="line"></div></div><div class="step-body"><div class="step-title">Admit</div><div class="step-detail"><code>PatientAdmissionController::store</code> opens the admission.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">2</div><div class="line"></div></div><div class="step-body"><div class="step-title">Assign a bed</div><div class="step-detail">Nurse/Admin assign via <code>BedAssignController</code>; a consultant is registered (<code>IpdConsultantRegisterController</code>).</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">3</div><div class="line"></div></div><div class="step-body"><div class="step-title">Treat</div><div class="step-detail">Diagnosis, prescriptions (with live stock check), operations, and a running timeline are recorded against the stay.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">4</div><div class="line"></div></div><div class="step-body"><div class="step-title">Accrue charges</div><div class="step-detail"><code>IpdChargeController</code> and department charges build the running bill throughout the stay.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">5</div></div><div class="step-body"><div class="step-title">Discharge &amp; bill</div><div class="step-detail"><code>IpdBillController::ipdDischargePatientToPdf</code> produces the final discharge bill; payment taken via any enabled gateway.</div></div></div>
+        </div>
+      </div>
+
+      <div class="journey">
+        <h3>Lab / radiology referral</h3>
+        <div class="who">Doctor → Lab Technician → Patient</div>
+        <div class="steps">
+          <div class="step"><div class="dot-col"><div class="dot">1</div><div class="line"></div></div><div class="step-body"><div class="step-title">Order a test</div><div class="step-detail">Doctor orders from the pathology/radiology catalog via <code>PatientDiagnosisTestController</code> or <code>InvestigationReportController</code>.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">2</div><div class="line"></div></div><div class="step-body"><div class="step-title">Process &amp; record results</div><div class="step-detail">Lab Technician enters results against defined units/reference ranges; files can be attached to investigation reports.</div></div></div>
+          <div class="step"><div class="dot-col"><div class="dot">3</div></div><div class="step-body"><div class="step-title">Deliver</div><div class="step-detail">Report is converted to PDF and becomes visible to the Doctor and the Patient portal.</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="modules">
+      <div class="section-head"><span class="section-num">05</span><h2>Feature modules</h2></div>
+      <p class="section-intro">Every module found in the codebase, grouped by domain. <span class="pill good" style="vertical-align:1px;">Working</span> means fully wired end-to-end (routes, views, controller) with no external dependency required. <span class="pill warn" style="vertical-align:1px;">Gated</span> means the code is complete but inert until an operator supplies credentials — see <a href="#integrations">Gated integrations</a>.</p>
+
+      <div class="filters" role="group" aria-label="Filter modules by category">
+        <button class="filter-btn active" data-filter="all">All 30</button>
+        <button class="filter-btn" data-filter="Clinical Care">Clinical Care</button>
+        <button class="filter-btn" data-filter="In-Patient">In-Patient</button>
+        <button class="filter-btn" data-filter="Pharmacy &amp; Inventory">Pharmacy &amp; Inventory</button>
+        <button class="filter-btn" data-filter="Diagnostics">Diagnostics</button>
+        <button class="filter-btn" data-filter="Finance &amp; Billing">Finance &amp; Billing</button>
+        <button class="filter-btn" data-filter="HR &amp; Staff">HR &amp; Staff</button>
+        <button class="filter-btn" data-filter="Front Office">Front Office</button>
+        <button class="filter-btn" data-filter="Public Website">Public Website</button>
+        <button class="filter-btn" data-filter="Telemedicine">Telemedicine</button>
+        <button class="filter-btn" data-filter="System &amp; Config">System &amp; Config</button>
+        <button class="filter-btn" data-filter="Mobile API">Mobile API</button>
+      </div>
+
+      <div class="grid modules" id="module-grid">
+        <!-- Clinical Care -->
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>Patient Management</h3><span class="pill good">Working</span></div><p>Core patient registry: demographics, QR/unique ID, portal login.</p><div class="workflow">Reception registers patient → auto-provisioned Patient login → self-service portal.</div><div class="files"><span class="tag">PatientController.php</span><span class="tag">Patient/*</span></div></div>
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>Appointment / OPD Scheduling</h3><span class="pill good">Working</span></div><p>Booking, calendar, and queue management for doctor visits.</p><div class="workflow">Pick doctor/slot → book (+ optional online payment) → queue display → status/cancel.</div><div class="files"><span class="tag">AppointmentController.php</span><span class="tag">PatientQueueController.php</span></div></div>
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>OPD Clinical Workflow</h3><span class="pill good">Working</span></div><p>Doctor's outpatient diagnosis, timeline, and prescription record-keeping.</p><div class="workflow">Diagnosis entry → timeline notes → prescription → pharmacy stock deduction.</div><div class="files"><span class="tag">OpdDiagnosisController.php</span><span class="tag">OpdPrescriptionController.php</span></div></div>
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>Vaccination</h3><span class="pill good">Working</span></div><p>Vaccine catalog and per-patient vaccination records.</p><div class="workflow">Define vaccine → record patient vaccination event → export register.</div><div class="files"><span class="tag">VaccinationController.php</span><span class="tag">VaccinatedPatientController.php</span></div></div>
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>Case / Referral Handling</h3><span class="pill good">Working</span></div><p>Tracks patient cases and the staff responsible for coordinating them.</p><div class="workflow">Open case → assign case manager → track status → export.</div><div class="files"><span class="tag">PatientCaseController.php</span><span class="tag">CaseHandlerController.php</span></div></div>
+        <div class="card" data-cat="Clinical Care"><div class="card-top"><h3>Odontogram</h3><span class="pill good">Working</span></div><p>Tooth-level dental charting per patient.</p><div class="workflow">Record dental chart → update per visit → print PDF chart.</div><div class="files"><span class="tag">OdontogramController.php</span></div></div>
+
+        <!-- In-Patient -->
+        <div class="card" data-cat="In-Patient"><div class="card-top"><h3>IPD &amp; Bed Management</h3><span class="pill good">Working</span></div><p>Admission, bed assignment, in-stay billing and discharge.</p><div class="workflow">Admit → assign bed/consultant → treat &amp; accrue charges → discharge bill PDF.</div><div class="files"><span class="tag">PatientAdmissionController.php</span><span class="tag">IpdBillController.php</span><span class="tag">BedAssignController.php</span></div></div>
+
+        <!-- Pharmacy & Inventory -->
+        <div class="card" data-cat="Pharmacy &amp; Inventory"><div class="card-top"><h3>Pharmacy (Medicine Inventory &amp; Sales)</h3><span class="pill good">Working</span><span class="pill warn">Payment gated</span></div><p>Medicine catalog, stock purchasing, and patient dispensing/billing.</p><div class="workflow">Catalog &amp; categories → stock purchase → sale/bill → PDF receipt.</div><div class="files"><span class="tag">MedicineController.php</span><span class="tag">MedicineBillController.php</span></div></div>
+        <div class="card" data-cat="Pharmacy &amp; Inventory"><div class="card-top"><h3>General Inventory / Store Items</h3><span class="pill good">Working</span></div><p>Non-medicine hospital inventory (equipment, consumables).</p><div class="workflow">Define item category/item → stock-in → issue to department → return.</div><div class="files"><span class="tag">ItemController.php</span><span class="tag">IssuedItemController.php</span></div></div>
+
+        <!-- Diagnostics -->
+        <div class="card" data-cat="Diagnostics"><div class="card-top"><h3>Pathology / Lab</h3><span class="pill good">Working</span></div><p>Lab test catalog and patient diagnosis test ordering/results.</p><div class="workflow">Define test/unit/range → order for patient → enter result → PDF report.</div><div class="files"><span class="tag">PathologyTestController.php</span><span class="tag">PatientDiagnosisTestController.php</span></div></div>
+        <div class="card" data-cat="Diagnostics"><div class="card-top"><h3>Radiology</h3><span class="pill good">Working</span></div><p>Radiology test catalog and investigation reports with file attachments.</p><div class="workflow">Define test/charge → record investigation → attach files → PDF report.</div><div class="files"><span class="tag">RadiologyTestController.php</span><span class="tag">InvestigationReportController.php</span></div></div>
+        <div class="card" data-cat="Diagnostics"><div class="card-top"><h3>Blood Bank</h3><span class="pill good">Working</span></div><p>Blood inventory, donor registry, donation and issue tracking.</p><div class="workflow">Register donor → record donation (stock+) → issue to patient (stock−).</div><div class="files"><span class="tag">BloodBankController.php</span><span class="tag">BloodIssueController.php</span></div></div>
+
+        <!-- Finance & Billing -->
+        <div class="card" data-cat="Finance &amp; Billing"><div class="card-top"><h3>Billing / Accounts</h3><span class="pill good">Working</span></div><p>Invoices, IPD/OPD-tied bills, payments, expenses and income ledger.</p><div class="workflow">Invoice/bill created → payment recorded → reports (payment/operation).</div><div class="files"><span class="tag">InvoiceController.php</span><span class="tag">PaymentController.php</span></div></div>
+        <div class="card" data-cat="Finance &amp; Billing"><div class="card-top"><h3>Payment Gateways / Currency</h3><span class="pill warn">Gated</span></div><p>Configure and process online payments across 6 gateways, multi-currency.</p><div class="workflow">Admin enters gateway keys → gateway appears at checkout → currency conversion applied.</div><div class="files"><span class="tag">PaymentGatewayController.php</span><span class="tag">StripeController.php</span></div></div>
+        <div class="card" data-cat="Finance &amp; Billing"><div class="card-top"><h3>Insurance</h3><span class="pill good">Working</span></div><p>Insurance provider/policy catalog linkable to patients.</p><div class="workflow">Define provider → link to patient → activate/deactivate coverage.</div><div class="files"><span class="tag">InsuranceController.php</span></div></div>
+        <div class="card" data-cat="Finance &amp; Billing"><div class="card-top"><h3>Charges / Package Pricing</h3><span class="pill good">Working</span></div><p>Pricing configuration for services, OPD charges, and bundled packages.</p><div class="workflow">Define charge/category → set per-doctor OPD fee → bundle into a package.</div><div class="files"><span class="tag">ChargeController.php</span><span class="tag">PackageController.php</span></div></div>
+
+        <!-- HR & Staff -->
+        <div class="card" data-cat="HR &amp; Staff"><div class="card-top"><h3>HR / Payroll / Staff Roles</h3><span class="pill good">Working</span></div><p>Full CRUD for every staff role, plus payroll and doctor scheduling.</p><div class="workflow">Create staff account → assign schedule/department → generate payroll entry.</div><div class="files"><span class="tag">DoctorController.php</span><span class="tag">EmployeePayrollController.php</span></div></div>
+
+        <!-- Front Office -->
+        <div class="card" data-cat="Front Office"><div class="card-top"><h3>Ambulance</h3><span class="pill good">Working</span></div><p>Ambulance fleet and call/dispatch log.</p><div class="workflow">Register vehicle → log service call → check availability.</div><div class="files"><span class="tag">AmbulanceController.php</span></div></div>
+        <div class="card" data-cat="Front Office"><div class="card-top"><h3>Certificate / Document / ID Card</h3><span class="pill good">Working</span></div><p>Patient document uploads and printable ID cards with QR verification.</p><div class="workflow">Upload document → design ID template → generate card with QR → public QR lookup.</div><div class="files"><span class="tag">GeneratePatientIdCardController.php</span></div></div>
+        <div class="card" data-cat="Front Office"><div class="card-top"><h3>Front-desk Operations</h3><span class="pill good">Working</span></div><p>Visitor log, postal receive/dispatch, call logs, enquiries, complaints, notice board.</p><div class="workflow">Log visitor/post/call → route enquiry → track complaint to resolution.</div><div class="files"><span class="tag">VisitorController.php</span><span class="tag">ComplaintController.php</span></div></div>
+        <div class="card" data-cat="Front Office"><div class="card-top"><h3>Notifications (SMS / Email / In-app)</h3><span class="pill warn">SMS gated</span></div><p>Bulk SMS, templated email, and the in-app notification bell.</p><div class="workflow">Compose message → pick recipients → send (email always on, SMS needs Twilio keys).</div><div class="files"><span class="tag">SmsController.php</span><span class="tag">EmailTemplateController.php</span></div></div>
+
+        <!-- Public Website -->
+        <div class="card" data-cat="Public Website"><div class="card-top"><h3>Front CMS / Public Website</h3><span class="pill good">Working</span></div><p>Marketing site: home builder, services, doctor listing, testimonials.</p><div class="workflow">Admin edits content blocks → visitor browses → booking widget hands off to Appointments.</div><div class="files"><span class="tag">Web/WebController.php</span><span class="tag">FrontSettingController.php</span></div></div>
+
+        <!-- Telemedicine -->
+        <div class="card" data-cat="Telemedicine"><div class="card-top"><h3>Telemedicine / Video Consultation</h3><span class="pill warn">Gated</span></div><p>Live video consults via Zoom OAuth or Google Meet/Calendar sync.</p><div class="workflow">Schedule consult → connect Zoom/Google account → live session link generated.</div><div class="files"><span class="tag">LiveConsultationController.php</span><span class="tag">GoogleMeetLiveConsultationController.php</span></div></div>
+
+        <!-- System & Config -->
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>User Accounts / Auth / RBAC</h3><span class="pill good">Working</span></div><p>Login, registration, password reset, two-factor, profile, role assignment.</p><div class="workflow">Register/verify → login (+2FA) → profile/theme settings.</div><div class="files"><span class="tag">Auth/*</span><span class="tag">TwofactorAuthenticationController.php</span></div></div>
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>Settings / Configuration</h3><span class="pill good">Working</span></div><p>Branding, hospital info, module toggles, gateway/social keys.</p><div class="workflow">Edit key-value settings → toggle sidebar modules on/off → customize queue-display theme.</div><div class="files"><span class="tag">SettingController.php</span></div></div>
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>Reports</h3><span class="pill good">Working</span></div><p>Cross-cutting reporting and Excel exports across nearly every module.</p><div class="workflow">Filter by module/date → export to Excel/PDF → dashboard chart aggregation.</div><div class="files"><span class="tag">PaymentReportController.php</span><span class="tag">HomeController.php</span></div></div>
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>Diagnosis Categories / Custom Fields</h3><span class="pill good">Working</span></div><p>Diagnosis taxonomy and admin-defined dynamic form fields.</p><div class="workflow">Define category → appears in OPD/IPD dropdowns; add custom field → appears on target form.</div><div class="files"><span class="tag">AddCustomFieldsController.php</span></div></div>
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>Multi-language</h3><span class="pill good">Working</span></div><p>UI localization across 9 languages.</p><div class="workflow">User/admin switches locale → UI strings swap from <code>lang/*</code>.</div><div class="files"><span class="tag">lang/ar,de,en,es,fr,pt,ru,tr,zh</span></div></div>
+        <div class="card" data-cat="System &amp; Config"><div class="card-top"><h3>AddOn / Plugin Manager</h3><span class="pill good">Working</span></div><p>Upload and install optional zip-based add-ons — admin maintenance tool, not a clinical feature.</p><div class="workflow">Upload zip → extract/install → manage installed add-ons.</div><div class="files"><span class="tag">AddOnController.php</span></div></div>
+
+        <!-- Mobile API -->
+        <div class="card" data-cat="Mobile API"><div class="card-top"><h3>Mobile REST API</h3><span class="pill good">Working</span></div><p>Sanctum-authenticated API mirroring web features for native Patient and Doctor apps.</p><div class="workflow">Login via API → role-gated endpoints (appointments, bills, prescriptions, payroll, etc.).</div><div class="files"><span class="tag">routes/api.php</span><span class="tag">API/Doctor/*</span></div></div>
+      </div>
+    </section>
+
+    <section id="integrations">
+      <div class="section-head"><span class="section-num">06</span><h2>Gated integrations</h2></div>
+      <p class="section-intro">These are fully coded, not broken — they simply require an operator to supply credentials before they activate. All fail loudly (a flash error or a clear exception) rather than silently pretending to work.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Integration</th><th>Used by</th><th>Required config</th><th>Default state</th></tr></thead>
+          <tbody>
+            <tr><td>Stripe</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">STRIPE_KEY, STRIPE_SECRET_KEY</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>Razorpay</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">RAZORPAY keys</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>PayPal</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">PAYPAL_CLIENT_ID, PAYPAL_SECRET</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>Flutterwave</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">FLW_PUBLIC_KEY, FLW_SECRET_KEY</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>PayStack</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">PAYSTACK keys</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>PhonePe</td><td>Appointments, IPD, pharmacy checkout</td><td class="mono">phonepe_* settings</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>Twilio SMS</td><td>Bulk SMS notifications</td><td class="mono">TWILIO_SID, TWILIO_TOKEN, TWILIO_FROM_NUMBER</td><td><span class="pill bad">Off — throws if used unconfigured</span></td></tr>
+            <tr><td>Zoom</td><td>Telemedicine live consultation</td><td class="mono">ZOOM_API_KEY, ZOOM_API_SECRET, ZOOM_REDIRECT_URL</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>Google Meet / Calendar</td><td>Telemedicine live consultation</td><td>Google OAuth credentials</td><td><span class="pill warn">Off</span></td></tr>
+            <tr><td>OpenAI</td><td>AI assist flag (<code>open_ai_enable</code>)</td><td class="mono">OPEN_AI_KEY</td><td><span class="pill warn">Off by default</span></td></tr>
+            <tr><td>reCAPTCHA</td><td>Public forms (bot protection)</td><td class="mono">NOCAPTCHA_SECRET, NOCAPTCHA_SITEKEY</td><td><span class="pill warn">Off</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="findings">
+      <div class="section-head"><span class="section-num">07</span><h2>Non-working &amp; risks</h2></div>
+      <p class="section-intro">No systemic breakage was found — the codebase is mature and every domain controller is reachable through real routes. These are the concrete, specific items worth a look before/around the current rebrand work.</p>
+      <div class="findings">
+        <div class="finding">
+          <div class="finding-top"><strong>Test scaffold module is live in production routes</strong><span class="pill bad">Ship blocker</span></div>
+          <p><code>Modules/Test</code> (an <code>nwidart/laravel-modules</code> default scaffold) is enabled in <code>modules_statuses.json</code>, exposing a real <code>/test</code> route. <code>store()</code>/<code>update()</code>/<code>destroy()</code> are empty stubs, and the <code>create</code>/<code>show</code>/<code>edit</code> views don't exist — hitting those paths throws a view-not-found error. Nothing links to it, so it's dead surface area rather than a visible bug, but it should be disabled or deleted before client handoff.</p>
+        </div>
+        <div class="finding warn-b">
+          <div class="finding-top"><strong>Doctor appointment-charge field skips validation</strong><span class="pill warn">Gap</span></div>
+          <p><code>App\Models\Doctor</code>'s validation rules omit <code>appointment_charge</code> even though the create-doctor form collects it and the column exists — a required/format check on this money field is effectively missing.</p>
+        </div>
+        <div class="finding mute-b">
+          <div class="finding-top"><strong>Accountant role's seeded permissions look copy-pasted</strong><span class="pill mute">Cosmetic</span></div>
+          <p>The Accountant role is seeded with the exact same permission list as Pharmacist (<code>manage_notice_board</code>, <code>manage_pharmacists</code>, <code>manage_medicines</code>) instead of finance permissions. Harmless today since these rows aren't enforced anywhere (see <a href="#access-model">access model</a>), but worth fixing if the vestigial permission layer is ever wired up.</p>
+        </div>
+        <div class="finding warn-b">
+          <div class="finding-top"><strong>Hard-coded Zoom meeting password</strong><span class="pill warn">Security smell</span></div>
+          <p><code>ZoomRepository</code> sets the same literal password (<code>123456</code>) for every telemedicine meeting it creates — not exploitable on its own, but worth randomizing before this integration goes live for a client.</p>
+        </div>
+        <div class="finding mute-b">
+          <div class="finding-top"><strong>Two roles receive no seeded permissions</strong><span class="pill mute">No functional effect</span></div>
+          <p><code>Case Manager</code> and <code>Lab Technician</code> get zero rows in <code>role_has_permissions</code> after a fresh seed. Since nothing checks these permissions at runtime, both roles work normally through the <code>role:</code>/<code>@role</code> layer — this only matters if that layer is ever turned on.</p>
+        </div>
+        <div class="finding mute-b">
+          <div class="finding-top"><strong>Dead commented-out routes</strong><span class="pill mute">Cleanup</span></div>
+          <p>A handful of named routes (duplicate Paystack success handlers, a department resource, an ambulance export/dispatch download) are commented out in <code>routes/web.php</code> and superseded elsewhere. Nothing references them — safe to delete during a cleanup pass.</p>
+        </div>
+        <div class="finding mute-b">
+          <div class="finding-top"><strong>Empty seeder stub</strong><span class="pill mute">Cleanup</span></div>
+          <p><code>AssignDefaultRoleToSuperAdmin.php</code> exists but its <code>run()</code> method has no body — a leftover file with no effect.</p>
+        </div>
+        <div class="finding warn-b">
+          <div class="finding-top"><strong>In-progress local changes need to land together</strong><span class="pill warn">Housekeeping</span></div>
+          <p>The current working tree has a rewritten <code>DoctorTableSeeder.php</code> that now calls a new, currently-untracked <code>HospitalScheduleTableSeeder.php</code>. Both look complete and correct, but if only the seeder edit is committed without the new file, <code>php artisan db:seed</code> will fail with a class-not-found error — stage them together. The paired changes in <code>DoctorRepository.php</code> and <code>resources/assets/js/web/appointment.js</code> (a real front-end fix for a doctor dropdown that never fired its <code>change</code> event when only one department existed) both look finished and working.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<footer>
+  NAFS HMS Feature &amp; Access Audit — generated from a direct read of the codebase (162 controllers, 130 models, routes/web.php, routes/api.php, database/seeders). Reflects repository state as of this audit; re-run against the codebase if roles, routes, or module toggles change.
+</footer>
+
+<script>
+(function(){
+  var buttons = document.querySelectorAll('.filter-btn');
+  var cards = document.querySelectorAll('#module-grid .card');
+  buttons.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      buttons.forEach(function(b){ b.classList.remove('active'); });
+      btn.classList.add('active');
+      var filter = btn.getAttribute('data-filter');
+      cards.forEach(function(card){
+        var cat = card.getAttribute('data-cat');
+        card.style.display = (filter === 'all' || cat === filter) ? '' : 'none';
+      });
+    });
+  });
+})();
+</script>
+</body>
+</html>

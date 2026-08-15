@@ -23,6 +23,7 @@ class CreateWebAppointmentRequest extends FormRequest
             'doctor_id' => 'required',
             'department_id' => 'required',
             'opd_date' => 'required',
+            'time' => 'required',
             'problem' => 'nullable',
             'email' => 'required|email:filter',
         ];

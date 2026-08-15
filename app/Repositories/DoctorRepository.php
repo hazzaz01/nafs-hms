@@ -45,7 +45,12 @@ class DoctorRepository extends BaseRepository
             $input['password'] = Hash::make($input['password']);
             $input['language'] = $settings['default_lang'];
             $input['dob'] = (!empty($input['dob'])) ? $input['dob'] : null;
-            $user = User::create(Arr::except($input, ['specialist', 'doctor_department_id']));
+            $user = User::create(Arr::except($input, [
+                'specialist',
+                'doctor_department_id',
+                'description',
+                'appointment_charge',
+            ]));
 
             if ($mail) {
                 $user->sendEmailVerificationNotification();
